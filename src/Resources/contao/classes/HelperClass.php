@@ -40,31 +40,31 @@ class HelperClass extends Frontend
 
     //public function addClassesToElement($objRow, $strBuffer, $objElement)
     public function addClassesToElement(ContentModel $contentModel, string $buffer, $element)
-    {
-        $cssId = '';
-        if (!empty($contentModel->cssID)) {
-            $cssId = (is_array($contentModel->cssID)) ? $contentModel->cssID[1] : unserialize($contentModel->cssID)[1];
-        }
-  
-        $classes = 'content-' . $contentModel->type . ($cssId ? ' ' . $cssId : '');
-
-        if (!is_array($arrCustom = unserialize($contentModel->customClass))) return $buffer;
-
-        $arrCss = [];
-        foreach ($arrCustom as $classID) {
-            $objClass = ClassesModel::findBy(['id=?', 'showOnElement=?'], [$classID, 1]);
-            $arrCss[] = ' ' . $objClass->cssClass;
-        }
-        if (is_array($arrCss)) {
-            $classes .= implode(' ', $arrCss);
-        }
-
-
-        $rgxp = "/class\=\"[\w\s-]*content\-[\w\s-]*\"/m";
-        $replace = 'class="' . $classes . '"';
-        // replace string buffer
-
-        $buffer = preg_replace($rgxp, $replace, $buffer, 1);
+{
+    if (!is_array($arrCustom = unserialize($contentModel->customClass))) {
         return $buffer;
     }
+
+    $arrCss = [];
+    foreach ($arrCustom as $classID) {
+        $objClass = ClassesModel::findBy(['id=?', 'showOnElement=?'], [$classID, 1]);
+        if ($objClass !== null && $objClass->cssClass) {
+            $arrCss[] = trim($objClass->cssClass);
+        }
+    }
+
+    if ($arrCss === []) {
+        return $buffer;
+    }
+
+    $extraClasses = implode(' ', $arrCss);
+    $rgxp = '/(class="[^"]*\bcontent-[\w-]+\b[^"]*")/';
+
+    return preg_replace_callback(
+        $rgxp,
+        static fn (array $matches): string => rtrim(substr($matches[1], 0, -1)) . ' ' . $extraClasses . '"',
+        $buffer,
+        1
+    );
+}
 }
